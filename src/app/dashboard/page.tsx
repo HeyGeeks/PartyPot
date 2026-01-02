@@ -130,7 +130,7 @@ export default function DashboardPage() {
                             </span>
                         </Link>
                         <div className="flex gap-3">
-                            <Link href="/">
+                            <Link href="/create">
                                 <Button className="hidden md:flex bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-lg shadow-purple-500/25">
                                     <Plus className="w-4 h-4 mr-2" /> Create Event
                                 </Button>
@@ -200,7 +200,7 @@ export default function DashboardPage() {
                                 <CardContent className="py-12 text-center">
                                     <PartyPopper className="w-12 h-12 text-gray-600 mx-auto mb-4" />
                                     <p className="text-gray-400 mb-4">No events created yet.</p>
-                                    <Link href="/">
+                                    <Link href="/create">
                                         <Button className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white">
                                             <Plus className="w-4 h-4 mr-2" /> Create Your First Event
                                         </Button>
