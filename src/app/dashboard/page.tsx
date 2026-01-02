@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, Plus, Calendar, ShoppingBag, LogOut, Copy, PartyPopper, ArrowRight, ExternalLink } from 'lucide-react';
+import { Loader2, Plus, Calendar, ShoppingBag, LogOut, Copy, PartyPopper, ArrowRight, ExternalLink, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { clearAuthCookie, getAuthToken } from '@/lib/auth';
 import Link from 'next/link';
@@ -30,6 +30,12 @@ export default function DashboardPage() {
     const [events, setEvents] = useState<Event[]>([]);
     const [orders, setOrders] = useState<Order[]>([]);
     const [user, setUser] = useState<any>(null);
+    const [showProfileModal, setShowProfileModal] = useState(false);
+    const [profileData, setProfileData] = useState({
+        name: '',
+        email: '',
+        password: ''
+    });
 
     useEffect(() => {
         const token = getAuthToken();
@@ -42,20 +48,52 @@ export default function DashboardPage() {
 
     const fetchData = async () => {
         try {
-            const [eventsRes, ordersRes] = await Promise.all([
+            const [eventsRes, ordersRes, userRes] = await Promise.all([
                 fetch('/api/users/events'),
-                fetch('/api/users/orders')
+                fetch('/api/users/orders'),
+                fetch('/api/auth/me')
             ]);
 
             const eventsData = await eventsRes.json();
             const ordersData = await ordersRes.json();
+            const userData = await userRes.json();
 
             if (eventsData.success) setEvents(eventsData.data);
             if (ordersData.success) setOrders(ordersData.data);
+            if (userData.success) {
+                setUser(userData.data);
+                setProfileData({
+                    name: userData.data.name,
+                    email: userData.data.email,
+                    password: ''
+                });
+            }
         } catch (error) {
             console.error('Failed to fetch data', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleUpdateProfile = async (e: React.FormEvent) => {
+        e.preventDefault();
+        try {
+            const res = await fetch('/api/users/profile', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(profileData)
+            });
+            const data = await res.json();
+            if (data.success) {
+                toast.success('Profile updated successfully');
+                setUser({ ...user, ...data.data });
+                setShowProfileModal(false);
+                setProfileData(prev => ({ ...prev, password: '' }));
+            } else {
+                toast.error(data.error || 'Failed to update profile');
+            }
+        } catch (error) {
+            toast.error('Something went wrong');
         }
     };
 
@@ -93,10 +131,17 @@ export default function DashboardPage() {
                         </Link>
                         <div className="flex gap-3">
                             <Link href="/">
-                                <Button className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-lg shadow-purple-500/25">
+                                <Button className="hidden md:flex bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-lg shadow-purple-500/25">
                                     <Plus className="w-4 h-4 mr-2" /> Create Event
                                 </Button>
                             </Link>
+                            <Button
+                                variant="outline"
+                                onClick={() => setShowProfileModal(true)}
+                                className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                            >
+                                <Users className="w-4 h-4 mr-2" /> Profile
+                            </Button>
                             <Button
                                 variant="outline"
                                 onClick={handleLogout}
@@ -112,7 +157,9 @@ export default function DashboardPage() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
                 {/* Header */}
                 <div className="text-center md:text-left">
-                    <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">Dashboard</h1>
+                    <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">
+                        Hello, <span className="bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">{user?.name}</span>!
+                    </h1>
                     <p className="text-gray-400">Manage your events and orders</p>
                 </div>
 
@@ -127,9 +174,9 @@ export default function DashboardPage() {
                         <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm">
                             <CardContent className="p-4 text-center">
                                 <div className={`text-3xl font-bold bg-gradient-to-r ${stat.color === 'purple' ? 'from-purple-400 to-purple-300' :
-                                        stat.color === 'pink' ? 'from-pink-400 to-pink-300' :
-                                            stat.color === 'green' ? 'from-green-400 to-green-300' :
-                                                'from-yellow-400 to-yellow-300'
+                                    stat.color === 'pink' ? 'from-pink-400 to-pink-300' :
+                                        stat.color === 'green' ? 'from-green-400 to-green-300' :
+                                            'from-yellow-400 to-yellow-300'
                                     } bg-clip-text text-transparent`}>
                                     {stat.value}
                                 </div>
@@ -243,8 +290,8 @@ export default function DashboardPage() {
                                         </div>
                                         <div className="flex items-center justify-between">
                                             <span className={`px-3 py-1 rounded-full text-xs font-medium ${order.isPaid
-                                                    ? 'bg-green-500/20 text-green-400 border border-green-500/30'
-                                                    : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
+                                                ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                                                : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
                                                 }`}>
                                                 {order.isPaid ? '✓ Paid' : '⏳ Pending'}
                                             </span>
@@ -266,6 +313,61 @@ export default function DashboardPage() {
                     </div>
                 </div>
             </div>
+
+            {/* Profile Modal */}
+            {showProfileModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <Card className="w-full max-w-md bg-[#1a1f2e] border-white/10 shadow-2xl">
+                        <CardHeader className="relative">
+                            <CardTitle className="text-white">Profile Settings</CardTitle>
+                            <CardDescription className="text-gray-400">Update your account information</CardDescription>
+                            <button
+                                onClick={() => setShowProfileModal(false)}
+                                className="absolute top-4 right-4 text-gray-400 hover:text-white"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={handleUpdateProfile} className="space-y-4">
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Name</label>
+                                    <input
+                                        type="text"
+                                        value={profileData.name}
+                                        onChange={(e) => setProfileData({ ...profileData, name: e.target.value })}
+                                        className="w-full p-2 rounded-md bg-white/5 border border-white/20 text-white focus:border-purple-500 focus:outline-none"
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">Email</label>
+                                    <input
+                                        type="email"
+                                        value={profileData.email}
+                                        onChange={(e) => setProfileData({ ...profileData, email: e.target.value })}
+                                        className="w-full p-2 rounded-md bg-white/5 border border-white/20 text-white focus:border-purple-500 focus:outline-none"
+                                        required
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium text-gray-300">New Password (optional)</label>
+                                    <input
+                                        type="password"
+                                        value={profileData.password}
+                                        onChange={(e) => setProfileData({ ...profileData, password: e.target.value })}
+                                        placeholder="Leave blank to keep current"
+                                        className="w-full p-2 rounded-md bg-white/5 border border-white/20 text-white focus:border-purple-500 focus:outline-none"
+                                    />
+                                </div>
+                                <Button type="submit" className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white mt-4">
+                                    Save Changes
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
         </div>
     );
 }

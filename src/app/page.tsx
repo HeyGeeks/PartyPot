@@ -29,8 +29,11 @@ export default function Home() {
 
   useEffect(() => {
     const token = getAuthToken();
+    if (token) {
+      router.push('/dashboard');
+    }
     setIsLoggedIn(!!token);
-  }, []);
+  }, [router]);
 
   const addProduct = () => {
     setProducts([...products, { name: '', price: 0 }]);
