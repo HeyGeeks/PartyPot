@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Loader2, Save, Lock, Unlock, RefreshCw, Copy, PartyPopper, ArrowLeft, Users, DollarSign, CheckCircle, Share2, Settings, ClipboardList, Trash2, Plus, Edit2, AlertTriangle } from 'lucide-react';
+import { Loader2, Save, Lock, Unlock, RefreshCw, Copy, PartyPopper, ArrowLeft, Users, DollarSign, CheckCircle, Share2, Settings, ClipboardList, Trash2, Plus, Edit2, AlertTriangle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
@@ -64,6 +64,10 @@ export default function AdminPage() {
     const [eventUpiId, setEventUpiId] = useState('');
     const [deleting, setDeleting] = useState(false);
     const [retrievedPassword, setRetrievedPassword] = useState<string | null>(null);
+
+    // Modal State
+    const [showStatusConfirm, setShowStatusConfirm] = useState(false);
+    const [updatingStatus, setUpdatingStatus] = useState(false);
 
     const fetchData = async () => {
         if (!params.id) {
@@ -223,10 +227,15 @@ export default function AdminPage() {
         }
     };
 
-    const toggleEventStatus = async () => {
+    const toggleEventStatus = () => {
+        if (!event) return;
+        setShowStatusConfirm(true);
+    };
+
+    const handleConfirmStatusToggle = async () => {
         if (!event) return;
         const newStatus = !event.isClosed;
-        if (!confirm(`Are you sure you want to ${newStatus ? 'CLOSE' : 'OPEN'} the event?`)) return;
+        setUpdatingStatus(true);
 
         try {
             const res = await fetch(`/api/events/${params.id}/admin`, {
@@ -238,9 +247,14 @@ export default function AdminPage() {
             if (data.success) {
                 setEvent(data.data);
                 toast.success(`Event ${newStatus ? 'closed' : 'opened'} successfully`);
+                setShowStatusConfirm(false);
+            } else {
+                toast.error('Failed to update status');
             }
         } catch (error) {
             toast.error('Error updating status');
+        } finally {
+            setUpdatingStatus(false);
         }
     };
 
@@ -668,6 +682,54 @@ export default function AdminPage() {
                     </Card>
                 </div>
             </div>
+            {/* Status Toggle Confirmation Modal */}
+            {showStatusConfirm && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+                    <Card className="w-full max-w-md bg-[#1a1f2e] border-white/10 shadow-2xl">
+                        <CardHeader className="relative">
+                            <CardTitle className="text-white flex items-center gap-2">
+                                <AlertTriangle className="w-5 h-5 text-yellow-500" />
+                                {event.isClosed ? 'Open Event?' : 'Close Event?'}
+                            </CardTitle>
+                            <CardDescription className="text-gray-400">
+                                {event.isClosed
+                                    ? 'This will allow new orders to be placed.'
+                                    : 'This will prevent anyone from placing new orders.'
+                                }
+                            </CardDescription>
+                            <button
+                                onClick={() => setShowStatusConfirm(false)}
+                                className="absolute top-4 right-4 text-gray-400 hover:text-white"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex gap-3 justify-end">
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => setShowStatusConfirm(false)}
+                                    disabled={updatingStatus}
+                                    className="text-gray-400 hover:text-white hover:bg-white/10"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    onClick={handleConfirmStatusToggle}
+                                    disabled={updatingStatus}
+                                    className={event.isClosed
+                                        ? "bg-green-600 hover:bg-green-500 text-white"
+                                        : "bg-red-600 hover:bg-red-500 text-white"
+                                    }
+                                >
+                                    {updatingStatus ? <Loader2 className="animate-spin mr-2 h-4 w-4" /> : null}
+                                    {event.isClosed ? 'Open Event' : 'Close Event'}
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
         </div>
     );
 }

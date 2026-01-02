@@ -563,6 +563,40 @@ export default function EventPage() {
         );
     }
 
+    // --- VIEW: Event Closed ---
+    if (event.isClosed) {
+        return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 flex items-center justify-center p-4">
+                <Card className="w-full max-w-md bg-white/5 backdrop-blur-xl border-white/10 shadow-2xl shadow-purple-500/10">
+                    <CardHeader className="text-center pb-2">
+                        <div className="mx-auto mb-4">
+                            <div className="relative inline-block">
+                                <div className="absolute inset-0 bg-gradient-to-r from-red-500 to-orange-500 rounded-2xl blur-lg opacity-60"></div>
+                                <div className="relative bg-gradient-to-r from-red-500 to-orange-500 p-4 rounded-2xl">
+                                    <Lock className="w-8 h-8 text-white" />
+                                </div>
+                            </div>
+                        </div>
+                        <CardTitle className="text-2xl font-bold text-white">{event.name}</CardTitle>
+                        <CardDescription className="text-gray-400 mt-2 text-lg">
+                            This event is now closed.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="text-center space-y-6 pt-2">
+                        <p className="text-gray-500">
+                            The organizer is no longer accepting new orders for this event.
+                        </p>
+                        <Link href="/">
+                            <Button className="bg-white/10 hover:bg-white/20 text-white border border-white/20 w-full">
+                                Go to Homepage
+                            </Button>
+                        </Link>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
     // --- VIEW: New Order Form ---
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 pb-32 md:pb-8">
