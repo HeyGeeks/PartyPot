@@ -10,6 +10,7 @@ import { Plus, Trash2, Loader2, LogIn, LayoutDashboard, PartyPopper, Users, Cred
 import { toast } from 'sonner';
 import { getAuthToken } from '@/lib/auth';
 import Link from 'next/link';
+import Image from 'next/image';
 
 interface Product {
   name: string;
@@ -571,15 +572,16 @@ export default function Home() {
 
             {/* More Apps */}
             <div>
+              <Image
+                src="/pertypot-mini-app.png"
+                alt="More Mini Apps"
+                width={200}
+                height={200}
+              />
               <h4 className="text-white font-semibold mb-4">More Mini Apps</h4>
-              <ul className="space-y-3">
-                <li>
-                  <div className="flex items-center gap-2 text-gray-500 cursor-not-allowed">
-                    <Sparkles className="w-4 h-4" />
-                    <span>New apps coming soon...</span>
-                  </div>
-                </li>
-              </ul>
+              <span className="text-gray-400 opacity-50 cursor-not-allowed">
+                Coming Soon
+              </span>
             </div>
           </div>
 
