@@ -395,7 +395,6 @@ export default function Home() {
                       variant="outline"
                       size="sm"
                       onClick={addProduct}
-                      onClick={addProduct}
                       className="bg-transparent border-purple-500/50 text-purple-300 hover:bg-purple-500/20 hover:text-white"
                     >
                       <Plus className="w-4 h-4 mr-2" /> Add Item
