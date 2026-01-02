@@ -138,14 +138,14 @@ export default function DashboardPage() {
                             <Button
                                 variant="outline"
                                 onClick={() => setShowProfileModal(true)}
-                                className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                                className="bg-transparent border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
                             >
                                 <Users className="w-4 h-4 mr-2" /> Profile
                             </Button>
                             <Button
                                 variant="outline"
                                 onClick={handleLogout}
-                                className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                                className="bg-transparent border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
                             >
                                 <LogOut className="w-4 h-4 mr-2" /> Logout
                             </Button>
@@ -228,7 +228,7 @@ export default function DashboardPage() {
                                             <Link href={`/event/${event._id}/admin`} className="flex-1">
                                                 <Button
                                                     variant="outline"
-                                                    className="w-full border-purple-500/30 text-purple-300 hover:bg-purple-500/20 hover:text-white hover:border-purple-500/50"
+                                                    className="w-full bg-transparent border-purple-500/30 text-purple-300 hover:bg-purple-500/20 hover:text-white hover:border-purple-500/50"
                                                     size="sm"
                                                 >
                                                     Manage
@@ -300,7 +300,7 @@ export default function DashboardPage() {
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                className="w-full border-white/20 text-gray-300 hover:bg-white/10 hover:text-white mt-2"
+                                                className="w-full bg-transparent border-white/20 text-gray-300 hover:bg-white/10 hover:text-white mt-2"
                                             >
                                                 <ExternalLink className="w-4 h-4 mr-2" />
                                                 View Event

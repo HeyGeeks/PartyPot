@@ -388,7 +388,7 @@ export default function AdminPage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={fetchData}
-                                className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white hidden sm:flex"
+                                className="bg-transparent border-white/20 text-gray-300 hover:bg-white/10 hover:text-white hidden sm:flex"
                             >
                                 <RefreshCw className="w-4 h-4 mr-2" /> <span className="hidden sm:inline">Refresh</span>
                             </Button>
@@ -596,7 +596,7 @@ export default function AdminPage() {
                             <Button
                                 variant="outline"
                                 onClick={addMenuItem}
-                                className="w-full border-dashed border-white/20 text-gray-400 hover:text-white hover:bg-white/5"
+                                className="w-full bg-transparent border-dashed border-white/20 text-gray-400 hover:text-white hover:bg-white/5"
                             >
                                 <Plus className="w-4 h-4 mr-2" /> Add Item
                             </Button>

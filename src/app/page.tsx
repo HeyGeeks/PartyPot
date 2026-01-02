@@ -27,13 +27,13 @@ export default function Home() {
   const [adminPassword, setAdminPassword] = useState('');
   const [products, setProducts] = useState<Product[]>([{ name: '', price: 0 }]);
 
-  useEffect(() => {
-    const token = getAuthToken();
-    if (token) {
-      router.push('/dashboard');
-    }
-    setIsLoggedIn(!!token);
-  }, [router]);
+  // useEffect(() => {
+  //   const token = getAuthToken();
+  //   if (token) {
+  //     router.push('/dashboard');
+  //   }
+  //   setIsLoggedIn(!!token);
+  // }, [router]);
 
   const addProduct = () => {
     setProducts([...products, { name: '', price: 0 }]);
@@ -162,7 +162,7 @@ export default function Home() {
                 </Link>
               ) : (
                 <Link href="/login">
-                  <Button variant="outline" className="border-purple-500/50 text-purple-300 hover:bg-purple-500/20 hover:text-white">
+                  <Button variant="outline" className="bg-transparent border-purple-500/50 text-purple-300 hover:bg-purple-500/20 hover:text-white">
                     <LogIn className="w-4 h-4 mr-2" />
                     Login
                   </Button>
@@ -212,7 +212,7 @@ export default function Home() {
                   </Link>
                 ) : (
                   <Link href="/login" className="block">
-                    <Button variant="outline" className="w-full border-purple-500/50 text-purple-300 hover:bg-purple-500/20">
+                    <Button variant="outline" className="w-full bg-transparent border-purple-500/50 text-purple-300 hover:bg-purple-500/20">
                       <LogIn className="w-4 h-4 mr-2" />
                       Login
                     </Button>
@@ -263,7 +263,7 @@ export default function Home() {
             <Button
               variant="outline"
               onClick={() => scrollToSection('how-it-works')}
-              className="w-full sm:w-auto border-white/20 text-gray-300 hover:bg-white/10 px-8 py-6 text-lg"
+              className="w-full sm:w-auto bg-transparent border-white/20 text-gray-300 hover:bg-white/10 px-8 py-6 text-lg"
             >
               See How It Works
               <ChevronDown className="w-5 h-5 ml-2" />
@@ -395,7 +395,8 @@ export default function Home() {
                       variant="outline"
                       size="sm"
                       onClick={addProduct}
-                      className="border-purple-500/50 text-purple-300 hover:bg-purple-500/20 hover:text-white"
+                      onClick={addProduct}
+                      className="bg-transparent border-purple-500/50 text-purple-300 hover:bg-purple-500/20 hover:text-white"
                     >
                       <Plus className="w-4 h-4 mr-2" /> Add Item
                     </Button>
