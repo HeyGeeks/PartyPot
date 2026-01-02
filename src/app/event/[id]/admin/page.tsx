@@ -12,6 +12,7 @@ import { Loader2, Save, Lock, Unlock, RefreshCw, Copy, PartyPopper, ArrowLeft, U
 import { toast } from 'sonner';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
+import { getAuthToken } from '@/lib/auth';
 
 interface Product {
     _id: string;
@@ -25,6 +26,7 @@ interface Event {
     products: Product[];
     isClosed: boolean;
     adminPassword?: string;
+    userId?: string;
 }
 
 interface OrderItem {
@@ -70,10 +72,33 @@ export default function AdminPage() {
             if (eventData.success) {
                 setEvent(eventData.data);
 
-                // --- COOKIE CHECK FOR ADMIN ---
-                const authCookie = Cookies.get(`wp_admin_${params.id}`);
-                if (authCookie === 'true') {
-                    setAuthenticated(true);
+                let isOwnerOrHasAccess = false;
+
+                // --- CHECK IF USER IS EVENT OWNER (auto-authenticate) ---
+                const token = getAuthToken();
+                if (token) {
+                    try {
+                        const payload = JSON.parse(atob(token.split('.')[1]));
+                        if (payload.userId && eventData.data.userId) {
+                            // Check if logged-in user is the event owner
+                            if (payload.userId === eventData.data.userId.toString()) {
+                                isOwnerOrHasAccess = true;
+                                setAuthenticated(true);
+                                Cookies.set(`wp_admin_${params.id}`, 'true', { expires: 1 });
+                                console.log("Admin access granted: User is event owner");
+                            }
+                        }
+                    } catch (e) {
+                        console.warn("Token parsing failed:", e);
+                    }
+                }
+
+                // --- COOKIE CHECK FOR ADMIN (fallback if not owner but has password cookie) ---
+                if (!isOwnerOrHasAccess) {
+                    const authCookie = Cookies.get(`wp_admin_${params.id}`);
+                    if (authCookie === 'true') {
+                        setAuthenticated(true);
+                    }
                 }
 
                 const initialPrices: { [key: string]: number } = {};

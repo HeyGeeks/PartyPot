@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Minus, Plus, Loader2, Receipt, LogIn, UserCircle, PartyPopper, ArrowLeft, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import { Minus, Plus, Loader2, Receipt, LogIn, UserCircle, PartyPopper, ArrowLeft, CheckCircle2, Clock, Sparkles, Lock, Unlock } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { toast } from 'sonner';
 import Cookies from 'js-cookie';
@@ -25,6 +25,7 @@ interface Event {
     products: Product[];
     isClosed: boolean;
     upiId?: string;
+    userId?: string;
 }
 
 interface OrderItem {
@@ -51,6 +52,10 @@ export default function EventPage() {
     const [checkingOrder, setCheckingOrder] = useState(true);
     const [isLoggedIn, setIsLoggedIn] = useState(false);
     const [showAuthPrompt, setShowAuthPrompt] = useState(false);
+    const [loggedInUserId, setLoggedInUserId] = useState<string | null>(null);
+    const [eventPassword, setEventPassword] = useState('');
+    const [isEventAccessGranted, setIsEventAccessGranted] = useState(false);
+    const [verifyingPassword, setVerifyingPassword] = useState(false);
 
     // Initial load: Fetch event and check for stored order
     useEffect(() => {
@@ -64,15 +69,21 @@ export default function EventPage() {
 
             console.log("Initializing EventPage with ID:", params.id);
 
-            // Check if user is logged in (for UI display only, userId is handled server-side)
+            // Check if user is logged in and extract userId
             const token = getAuthToken();
+            let currentUserId: string | null = null;
+
             if (token) {
                 setIsLoggedIn(true);
-                // Try to get email from token for pre-filling username
+                // Try to get email and userId from token
                 try {
                     const payload = JSON.parse(atob(token.split('.')[1]));
                     if (payload.email) {
                         setUserName(payload.email.split('@')[0] || '');
+                    }
+                    if (payload.userId) {
+                        currentUserId = payload.userId;
+                        setLoggedInUserId(payload.userId);
                     }
                 } catch (e) {
                     // Token parsing failed, that's okay
@@ -80,12 +91,14 @@ export default function EventPage() {
             }
 
             // 1. Fetch Event
+            let fetchedEvent = null;
             try {
                 const res = await fetch(`/api/events/${params.id}`);
                 const data = await res.json();
                 console.log("Event fetch result:", data);
                 if (data.success) {
                     setEvent(data.data);
+                    fetchedEvent = data.data;
                 } else {
                     toast.error("Failed to load event data");
                 }
@@ -94,7 +107,32 @@ export default function EventPage() {
                 toast.error("Network error loading event");
             }
 
-            // 2. Check Cookie for existing order
+            // 2. Determine event access
+            // Access is granted if:
+            // - User is logged in (any logged-in user can view without password)
+            // - OR User is the event owner (their userId matches event's userId)
+            if (token) {
+                // Logged-in users get automatic access
+                setIsEventAccessGranted(true);
+                console.log("Access granted: User is logged in");
+            } else if (fetchedEvent && fetchedEvent.userId && currentUserId && fetchedEvent.userId === currentUserId) {
+                // Event owner gets access (this shouldn't happen since owner would be logged in)
+                setIsEventAccessGranted(true);
+                console.log("Access granted: User is event owner");
+            } else {
+                // Guest user - needs password
+                // Check if they have a stored access cookie for this event
+                const accessCookie = Cookies.get(`wp_event_access_${params.id}`);
+                if (accessCookie === 'true') {
+                    setIsEventAccessGranted(true);
+                    console.log("Access granted: Valid access cookie found");
+                } else {
+                    setIsEventAccessGranted(false);
+                    console.log("Access denied: Guest user needs password");
+                }
+            }
+
+            // 3. Check Cookie for existing order
             const savedOrderId = Cookies.get(`wp_order_${params.id}`);
             if (savedOrderId) {
                 console.log("Found stored order ID:", savedOrderId);
@@ -216,6 +254,37 @@ export default function EventPage() {
         toast.info("Session cleared. You can order as a new user.");
     };
 
+    const verifyEventPassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!eventPassword.trim()) {
+            toast.error('Please enter the event password');
+            return;
+        }
+
+        setVerifyingPassword(true);
+        try {
+            const res = await fetch(`/api/events/${params.id}/verify-password`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: eventPassword }),
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                setIsEventAccessGranted(true);
+                // Store access in cookie for 1 day
+                Cookies.set(`wp_event_access_${params.id}`, 'true', { expires: 1 });
+                toast.success('Access granted!');
+            } else {
+                toast.error(data.error || 'Incorrect password');
+            }
+        } catch (error) {
+            toast.error('Error verifying password');
+        } finally {
+            setVerifyingPassword(false);
+        }
+    };
+
     const cartTotal = Object.entries(cart).reduce((total, [productName, quantity]) => {
         const product = event?.products.find(p => p.name === productName);
         return total + (product ? product.price * quantity : 0);
@@ -245,6 +314,86 @@ export default function EventPage() {
             </Card>
         </div>
     );
+
+    // --- VIEW: Password Required for Guest Users ---
+    if (!isLoggedIn && !isEventAccessGranted && event) {
+        return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
+                {/* Animated Background */}
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                    <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+                    <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+                </div>
+
+                <Card className="w-full max-w-md bg-white/5 backdrop-blur-xl border-white/10 shadow-2xl shadow-purple-500/10 relative z-10">
+                    <CardHeader className="text-center space-y-4">
+                        <div className="mx-auto">
+                            <div className="relative inline-block">
+                                <div className="absolute inset-0 bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl blur-lg opacity-60"></div>
+                                <div className="relative bg-gradient-to-r from-purple-500 to-pink-500 p-4 rounded-2xl">
+                                    <Lock className="w-8 h-8 text-white" />
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <CardTitle className="text-2xl font-bold text-white">{event.name}</CardTitle>
+                            <CardDescription className="text-gray-400 mt-2 text-base">
+                                This event requires a password to view.
+                                <br />
+                                <span className="text-sm text-gray-500">Ask the event organizer for the password.</span>
+                            </CardDescription>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <form onSubmit={verifyEventPassword} className="space-y-4">
+                            <Input
+                                type="password"
+                                placeholder="Enter event password"
+                                value={eventPassword}
+                                onChange={(e) => setEventPassword(e.target.value)}
+                                className="bg-white/10 border-white/20 text-white placeholder:text-gray-500 focus:border-purple-500 focus:ring-purple-500/20 h-12"
+                            />
+                            <Button
+                                type="submit"
+                                className="w-full h-12 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-lg shadow-purple-500/25"
+                                disabled={verifyingPassword}
+                            >
+                                {verifyingPassword ? (
+                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                ) : (
+                                    <Unlock className="w-4 h-4 mr-2" />
+                                )}
+                                {verifyingPassword ? 'Verifying...' : 'Unlock Event'}
+                            </Button>
+                        </form>
+
+                        <div className="relative">
+                            <div className="absolute inset-0 flex items-center">
+                                <span className="w-full border-t border-white/10" />
+                            </div>
+                            <div className="relative flex justify-center text-xs uppercase">
+                                <span className="bg-slate-900 px-2 text-gray-500">or</span>
+                            </div>
+                        </div>
+
+                        <Link href="/login">
+                            <Button
+                                variant="outline"
+                                className="w-full h-12 border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                            >
+                                <LogIn className="w-4 h-4 mr-2" />
+                                Login to skip password
+                            </Button>
+                        </Link>
+
+                        <p className="text-xs text-center text-gray-500">
+                            Logged-in users can access events without password
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     // --- VIEW: My Order / Bill ---
     if (myOrder) {
