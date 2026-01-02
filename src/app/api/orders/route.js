@@ -31,6 +31,24 @@ export async function POST(request) {
             console.log('No auth token found, creating order without userId (guest mode)');
         }
 
+        // Check for duplicate username for guest users (or should we check for everyone to avoid confusion?)
+        // User request: "if user is in guest mode then user name not duplicate"
+        // It's safer to enforce uniqueness for the event regardless, but strictly required for guests.
+        // Let's enforce it for guests as requested. 
+        if (!body.userId && body.userName) {
+            const existingOrder = await Order.findOne({
+                eventId: body.eventId,
+                userName: { $regex: new RegExp(`^${body.userName}$`, 'i') } // Case insensitive check
+            });
+
+            if (existingOrder) {
+                return NextResponse.json(
+                    { success: false, error: 'Username already taken for this event. Please choose another name.' },
+                    { status: 400 }
+                );
+            }
+        }
+
         const order = await Order.create(body);
         return NextResponse.json({ success: true, data: order }, { status: 201 });
     } catch (error) {

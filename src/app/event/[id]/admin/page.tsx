@@ -1,21 +1,21 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Loader2, Save, Lock, Unlock, RefreshCw, Copy, PartyPopper, ArrowLeft, Users, DollarSign, CheckCircle, Share2, Settings, ClipboardList } from 'lucide-react';
+import { Loader2, Save, Lock, Unlock, RefreshCw, Copy, PartyPopper, ArrowLeft, Users, DollarSign, CheckCircle, Share2, Settings, ClipboardList, Trash2, Plus, Edit2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
 import { getAuthToken } from '@/lib/auth';
 
 interface Product {
-    _id: string;
+    _id?: string;
     name: string;
     price: number;
 }
@@ -27,6 +27,7 @@ interface Event {
     isClosed: boolean;
     adminPassword?: string;
     userId?: string;
+    upiId?: string;
 }
 
 interface OrderItem {
@@ -43,14 +44,26 @@ interface Order {
 
 export default function AdminPage() {
     const params = useParams();
+    const router = useRouter();
     const [event, setEvent] = useState<Event | null>(null);
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
-    const [prices, setPrices] = useState<{ [key: string]: number }>({});
+
+    // Editor State
+    const [menuItems, setMenuItems] = useState<Product[]>([]);
     const [saving, setSaving] = useState(false);
+
+    // Auth State
     const [password, setPassword] = useState('');
     const [authenticated, setAuthenticated] = useState(false);
+
+    // UI State
     const [shareUrl, setShareUrl] = useState('');
+    const [editingDetails, setEditingDetails] = useState(false);
+    const [eventName, setEventName] = useState('');
+    const [eventUpiId, setEventUpiId] = useState('');
+    const [deleting, setDeleting] = useState(false);
+    const [retrievedPassword, setRetrievedPassword] = useState<string | null>(null);
 
     const fetchData = async () => {
         if (!params.id) {
@@ -101,13 +114,16 @@ export default function AdminPage() {
                     }
                 }
 
-                const initialPrices: { [key: string]: number } = {};
-                eventData.data.products.forEach((p: Product) => {
-                    initialPrices[p.name] = p.price;
-                });
-                setPrices(initialPrices);
+                setMenuItems(eventData.data.products);
+                setEventName(eventData.data.name);
+                setEventUpiId(eventData.data.upiId || '');
             }
-            if (ordersData.success) setOrders(ordersData.data);
+            if (ordersData.success) {
+                setOrders(ordersData.data);
+                if (ordersData.eventSecret?.adminPassword) {
+                    setRetrievedPassword(ordersData.eventSecret.adminPassword);
+                }
+            }
         } catch (error) {
             console.error('Failed to fetch data', error);
             toast.error("Failed to load admin data");
@@ -139,36 +155,71 @@ export default function AdminPage() {
         toast.success('Event link copied to clipboard!');
     };
 
-    const handlePriceChange = (productName: string, price: string) => {
-        setPrices(prev => ({ ...prev, [productName]: parseFloat(price) || 0 }));
+    const handleMenuChange = (index: number, field: keyof Product, value: string | number) => {
+        const newItems = [...menuItems];
+        (newItems[index] as any)[field] = value;
+        setMenuItems(newItems);
     };
 
-    const savePrices = async () => {
+    const addMenuItem = () => {
+        setMenuItems([...menuItems, { name: '', price: 0 }]);
+    };
+
+    const removeMenuItem = (index: number) => {
+        setMenuItems(menuItems.filter((_, i) => i !== index));
+    };
+
+    const saveEventChanges = async () => {
         if (!event) return;
         setSaving(true);
         try {
-            const updatedProducts = event.products.map(p => ({
-                ...p,
-                price: prices[p.name] || 0
-            }));
+            const validProducts = menuItems.filter(p => p.name.trim() !== '');
+            const body = {
+                products: validProducts,
+                name: eventName,
+                upiId: eventUpiId
+            };
 
             const res = await fetch(`/api/events/${params.id}/admin`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ products: updatedProducts }),
+                body: JSON.stringify(body),
             });
 
             const data = await res.json();
             if (data.success) {
                 setEvent(data.data);
-                toast.success('Prices updated!');
+                setEditingDetails(false);
+                toast.success('Event updated successfully!');
             } else {
-                toast.error('Failed to update prices');
+                toast.error('Failed to update event');
             }
         } catch (error) {
-            toast.error('Error saving prices');
+            toast.error('Error saving changes');
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleDeleteEvent = async () => {
+        if (!confirm('Are you sure you want to DELETE this event? This action cannot be undone and all orders will be lost.')) return;
+
+        setDeleting(true);
+        try {
+            const res = await fetch(`/api/events/${params.id}/admin`, {
+                method: 'DELETE'
+            });
+            const data = await res.json();
+            if (data.success) {
+                toast.success('Event deleted');
+                router.push('/dashboard');
+            } else {
+                toast.error('Failed to delete event');
+                setDeleting(false);
+            }
+        } catch (error) {
+            toast.error('Error deleting event');
+            setDeleting(false);
         }
     };
 
@@ -211,8 +262,10 @@ export default function AdminPage() {
     };
 
     const calculateOrderTotal = (order: Order) => {
+        if (!event) return 0;
         return order.items.reduce((total, item) => {
-            const price = prices[item.productName] || 0;
+            const product = event.products.find(p => p.name === item.productName);
+            const price = product ? product.price : 0;
             return total + (price * item.quantity);
         }, 0);
     };
@@ -315,12 +368,29 @@ export default function AdminPage() {
                         </div>
                         <div className="flex gap-2">
                             <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setEditingDetails(!editingDetails);
+                                    if (!editingDetails) {
+                                        setEventName(event.name);
+                                        setEventUpiId(event.upiId || '');
+                                    }
+                                }}
+                                className={`
+                                    ${editingDetails ? 'bg-blue-500/20 text-blue-400' : 'text-gray-300 hover:text-white hover:bg-white/10'}
+                                `}
+                            >
+                                <Edit2 className="w-4 h-4 mr-2" />
+                                <span className="hidden sm:inline">{editingDetails ? 'Cancel' : 'Edit'}</span>
+                            </Button>
+                            <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={fetchData}
-                                className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                                className="border-white/20 text-gray-300 hover:bg-white/10 hover:text-white hidden sm:flex"
                             >
-                                <RefreshCw className="w-4 h-4 mr-2" /> Refresh
+                                <RefreshCw className="w-4 h-4 mr-2" /> <span className="hidden sm:inline">Refresh</span>
                             </Button>
                             <Button
                                 size="sm"
@@ -331,7 +401,16 @@ export default function AdminPage() {
                                 }
                             >
                                 {event.isClosed ? <Lock className="w-4 h-4 mr-2" /> : <Unlock className="w-4 h-4 mr-2" />}
-                                {event.isClosed ? 'Closed' : 'Open'}
+                                <span className="hidden sm:inline">{event.isClosed ? 'Closed' : 'Open'}</span>
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="destructive"
+                                onClick={handleDeleteEvent}
+                                disabled={deleting}
+                                className="bg-red-500 hover:bg-red-600 border border-red-600 text-white"
+                            >
+                                {deleting ? <Loader2 className="animate-spin w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
                             </Button>
                         </div>
                     </div>
@@ -339,6 +418,69 @@ export default function AdminPage() {
             </nav>
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+                {/* Edit Event Details Section */}
+                {editingDetails && (
+                    <Card className="bg-blue-500/10 border-blue-500/30 backdrop-blur-sm">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-lg text-blue-300 flex items-center gap-2">
+                                <Edit2 className="w-5 h-5" />
+                                Edit Event Details
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {retrievedPassword && (
+                                <div className="space-y-2">
+                                    <Label className="text-blue-200">Event Password (for guests)</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            value={retrievedPassword}
+                                            readOnly
+                                            className="bg-black/20 border-blue-500/30 text-white font-mono"
+                                        />
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(retrievedPassword);
+                                                toast.success('Password copied');
+                                            }}
+                                            className="text-blue-200 hover:text-white hover:bg-blue-500/20"
+                                        >
+                                            <Copy className="w-4 h-4" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="space-y-2">
+                                <Label className="text-blue-200">Event Name</Label>
+                                <Input
+                                    value={eventName}
+                                    onChange={(e) => setEventName(e.target.value)}
+                                    className="bg-black/20 border-blue-500/30 text-white"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-blue-200">UPI ID</Label>
+                                <Input
+                                    value={eventUpiId}
+                                    onChange={(e) => setEventUpiId(e.target.value)}
+                                    className="bg-black/20 border-blue-500/30 text-white"
+                                    placeholder="user@bank"
+                                />
+                            </div>
+                            <Button
+                                onClick={saveEventChanges}
+                                disabled={saving}
+                                className="w-full bg-blue-600 hover:bg-blue-500 text-white"
+                            >
+                                {saving ? <Loader2 className="animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                                Save Changes
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
+
                 {/* Share URL Section */}
                 <Card className="bg-purple-500/10 border-purple-500/30 backdrop-blur-sm">
                     <CardHeader className="pb-2">
@@ -413,32 +555,59 @@ export default function AdminPage() {
                         <CardHeader>
                             <CardTitle className="text-white flex items-center gap-2">
                                 <Settings className="w-5 h-5 text-purple-400" />
-                                Menu Pricing
+                                Menu Management
                             </CardTitle>
-                            <CardDescription className="text-gray-400">Update prices to calculate bills</CardDescription>
+                            <CardDescription className="text-gray-400">Add, edit, or remove menu items</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {event.products.map((product) => (
-                                <div key={product._id} className="flex items-center justify-between">
-                                    <Label className="text-gray-300 flex-grow">{product.name}</Label>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-sm text-gray-500">₹</span>
+                            {menuItems.map((product, index) => (
+                                <div key={index} className="flex gap-2 items-start">
+                                    <div className="flex-grow space-y-1">
                                         <Input
-                                            type="number"
-                                            className="w-20 bg-white/10 border-white/20 text-white focus:border-purple-500 focus:ring-purple-500/20"
-                                            value={prices[product.name] || ''}
-                                            onChange={(e) => handlePriceChange(product.name, e.target.value)}
+                                            value={product.name}
+                                            onChange={(e) => handleMenuChange(index, 'name', e.target.value)}
+                                            placeholder="Item Name"
+                                            className="bg-white/10 border-white/20 text-white"
                                         />
                                     </div>
+                                    <div className="w-24">
+                                        <div className="relative">
+                                            <span className="absolute left-2 top-2.5 text-gray-500 text-sm">₹</span>
+                                            <Input
+                                                type="number"
+                                                value={product.price}
+                                                onChange={(e) => handleMenuChange(index, 'price', e.target.value)}
+                                                className="pl-6 bg-white/10 border-white/20 text-white"
+                                                placeholder="0"
+                                            />
+                                        </div>
+                                    </div>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => removeMenuItem(index)}
+                                        className="text-red-400 hover:bg-red-500/10"
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </Button>
                                 </div>
                             ))}
+
                             <Button
-                                onClick={savePrices}
+                                variant="outline"
+                                onClick={addMenuItem}
+                                className="w-full border-dashed border-white/20 text-gray-400 hover:text-white hover:bg-white/5"
+                            >
+                                <Plus className="w-4 h-4 mr-2" /> Add Item
+                            </Button>
+
+                            <Button
+                                onClick={saveEventChanges}
                                 disabled={saving}
                                 className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
                             >
                                 {saving ? <Loader2 className="animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
-                                Save Prices
+                                Save Changes
                             </Button>
                         </CardContent>
                     </Card>

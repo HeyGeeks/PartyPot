@@ -111,24 +111,29 @@ export default function EventPage() {
             // Access is granted if:
             // - User is logged in (any logged-in user can view without password)
             // - OR User is the event owner (their userId matches event's userId)
-            if (token) {
-                // Logged-in users get automatic access
-                setIsEventAccessGranted(true);
-                console.log("Access granted: User is logged in");
-            } else if (fetchedEvent && fetchedEvent.userId && currentUserId && fetchedEvent.userId === currentUserId) {
-                // Event owner gets access (this shouldn't happen since owner would be logged in)
+            // 2. Determine event access
+            // Access is granted if:
+            // - User is the event owner (logged in matches event owner)
+            // - OR User has a valid access cookie (entered password)
+            let isOwner = false;
+            if (token && fetchedEvent && fetchedEvent.userId && currentUserId) {
+                if (fetchedEvent.userId.toString() === currentUserId.toString()) {
+                    isOwner = true;
+                }
+            }
+
+            if (isOwner) {
                 setIsEventAccessGranted(true);
                 console.log("Access granted: User is event owner");
             } else {
-                // Guest user - needs password
-                // Check if they have a stored access cookie for this event
+                // Check if they have a stored access cookie
                 const accessCookie = Cookies.get(`wp_event_access_${params.id}`);
                 if (accessCookie === 'true') {
                     setIsEventAccessGranted(true);
                     console.log("Access granted: Valid access cookie found");
                 } else {
                     setIsEventAccessGranted(false);
-                    console.log("Access denied: Guest user needs password");
+                    console.log("Access denied: Password required");
                 }
             }
 
@@ -315,8 +320,8 @@ export default function EventPage() {
         </div>
     );
 
-    // --- VIEW: Password Required for Guest Users ---
-    if (!isLoggedIn && !isEventAccessGranted && event) {
+    // --- VIEW: Password Required for Guest Users (and non-owner logged-in users) ---
+    if (!isEventAccessGranted && event) {
         return (
             <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
                 {/* Animated Background */}
@@ -367,27 +372,31 @@ export default function EventPage() {
                             </Button>
                         </form>
 
-                        <div className="relative">
-                            <div className="absolute inset-0 flex items-center">
-                                <span className="w-full border-t border-white/10" />
-                            </div>
-                            <div className="relative flex justify-center text-xs uppercase">
-                                <span className="bg-slate-900 px-2 text-gray-500">or</span>
-                            </div>
-                        </div>
+                        {!isLoggedIn && (
+                            <>
+                                <div className="relative">
+                                    <div className="absolute inset-0 flex items-center">
+                                        <span className="w-full border-t border-white/10" />
+                                    </div>
+                                    <div className="relative flex justify-center text-xs uppercase">
+                                        <span className="bg-slate-900 px-2 text-gray-500">or</span>
+                                    </div>
+                                </div>
 
-                        <Link href="/login">
-                            <Button
-                                variant="outline"
-                                className="w-full h-12 border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
-                            >
-                                <LogIn className="w-4 h-4 mr-2" />
-                                Login to skip password
-                            </Button>
-                        </Link>
+                                <Link href="/login">
+                                    <Button
+                                        variant="outline"
+                                        className="w-full h-12 border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
+                                    >
+                                        <LogIn className="w-4 h-4 mr-2" />
+                                        Are you the organizer? Login
+                                    </Button>
+                                </Link>
+                            </>
+                        )}
 
                         <p className="text-xs text-center text-gray-500">
-                            Logged-in users can access events without password
+                            Please enter the password provided by the host.
                         </p>
                     </CardContent>
                 </Card>
