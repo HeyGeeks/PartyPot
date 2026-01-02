@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Minus, Plus, Loader2, Receipt, LogIn, UserCircle } from 'lucide-react';
+import { Minus, Plus, Loader2, Receipt, LogIn, UserCircle, PartyPopper, ArrowLeft, CheckCircle2, Clock, Sparkles } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { toast } from 'sonner';
 import Cookies from 'js-cookie';
@@ -131,7 +131,6 @@ export default function EventPage() {
                 const orderRes = await fetch(`/api/orders/${myOrder._id}`);
                 const orderData = await orderRes.json();
                 if (orderData.success) {
-                    // Only update if something changed to avoid jitter, but React handles diffing well
                     setMyOrder(orderData.data);
                 }
             } catch (e) { }
@@ -217,87 +216,132 @@ export default function EventPage() {
         toast.info("Session cleared. You can order as a new user.");
     };
 
-    if (loading || checkingOrder) return <div className="flex justify-center items-center min-h-screen"><Loader2 className="animate-spin text-neutral-400" /></div>;
-    if (!event) return <div className="text-center p-8">Event not found</div>;
+    const cartTotal = Object.entries(cart).reduce((total, [productName, quantity]) => {
+        const product = event?.products.find(p => p.name === productName);
+        return total + (product ? product.price * quantity : 0);
+    }, 0);
+
+    const cartItemCount = Object.values(cart).reduce((sum, qty) => sum + qty, 0);
+
+    if (loading || checkingOrder) return (
+        <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900">
+            <Loader2 className="animate-spin text-purple-400 w-8 h-8" />
+        </div>
+    );
+
+    if (!event) return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 flex items-center justify-center">
+            <Card className="bg-white/5 border-white/10 max-w-md mx-4">
+                <CardContent className="py-12 text-center">
+                    <PartyPopper className="w-12 h-12 text-gray-600 mx-auto mb-4" />
+                    <p className="text-white text-lg mb-2">Event not found</p>
+                    <p className="text-gray-400 mb-6">This event may have been deleted or the link is incorrect.</p>
+                    <Link href="/">
+                        <Button className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white">
+                            Go to Homepage
+                        </Button>
+                    </Link>
+                </CardContent>
+            </Card>
+        </div>
+    );
 
     // --- VIEW: My Order / Bill ---
     if (myOrder) {
         const totalAmount = calculateTotal(myOrder);
-        // We show the bill if: prices are set (checking if total > 0 or if we just want to show pending)
-        // Actually showing it always is better so they know what they ordered.
 
         return (
-            <div className="min-h-screen bg-neutral-100 p-4 flex items-center justify-center">
-                <Card className="w-full max-w-md shadow-xl border-t-4 border-t-indigo-500">
-                    <CardHeader className="bg-white">
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 p-4 flex items-center justify-center">
+                {/* Animated Background */}
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                    <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-purple-500/10 rounded-full blur-3xl"></div>
+                    <div className="absolute bottom-1/4 left-1/4 w-96 h-96 bg-pink-500/10 rounded-full blur-3xl"></div>
+                </div>
+
+                <Card className="w-full max-w-md bg-white/5 backdrop-blur-xl border-white/10 shadow-2xl shadow-purple-500/10 relative z-10">
+                    <CardHeader className="border-b border-white/10">
                         <div className="flex justify-between items-center">
-                            <CardTitle className="text-xl text-indigo-900">{event.name}</CardTitle>
-                            <Button variant="ghost" size="sm" onClick={clearSession} className="text-xs text-neutral-400 hover:text-red-500">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-gradient-to-r from-purple-500 to-pink-500 p-2 rounded-xl">
+                                    <PartyPopper className="w-5 h-5 text-white" />
+                                </div>
+                                <CardTitle className="text-xl text-white">{event.name}</CardTitle>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={clearSession}
+                                className="text-xs text-gray-500 hover:text-red-400 hover:bg-red-500/10"
+                            >
                                 Not {myOrder.userName}?
                             </Button>
                         </div>
-                        <CardDescription>
-                            Order Status for <span className="font-bold text-neutral-800">{myOrder.userName}</span>
+                        <CardDescription className="text-gray-400 mt-2">
+                            Order for <span className="font-semibold text-purple-400">{myOrder.userName}</span>
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-6">
                         {/* Order Details */}
-                        <div className="bg-neutral-50 p-4 rounded-lg border border-neutral-200">
+                        <div className="bg-white/5 p-4 rounded-xl border border-white/10">
                             {myOrder.items.map((item, i) => {
                                 const product = event.products.find(p => p.name === item.productName);
                                 const price = product ? product.price : 0;
                                 return (
-                                    <div key={i} className="flex justify-between text-sm py-2 border-b border-neutral-100 last:border-0">
-                                        <span className="text-neutral-700">{item.quantity} x {item.productName}</span>
+                                    <div key={i} className="flex justify-between text-sm py-3 border-b border-white/5 last:border-0">
+                                        <span className="text-gray-300">{item.quantity} x {item.productName}</span>
                                         <div className="flex flex-col items-end">
                                             {price > 0 ? (
-                                                <span className="font-medium">₹{price * item.quantity}</span>
+                                                <span className="font-medium text-white">₹{price * item.quantity}</span>
                                             ) : (
-                                                <span className="text-xs text-orange-500 italic">Price pending</span>
+                                                <span className="text-xs text-yellow-400 italic flex items-center gap-1">
+                                                    <Clock className="w-3 h-3" /> Price pending
+                                                </span>
                                             )}
                                         </div>
                                     </div>
                                 );
                             })}
 
-                            <div className="mt-4 pt-3 border-t border-neutral-300 flex justify-between items-center">
-                                <span className="font-bold text-lg text-neutral-800">Total Due</span>
-                                <span className="font-bold text-2xl text-indigo-700">₹{totalAmount}</span>
+                            <div className="mt-4 pt-4 border-t border-white/10 flex justify-between items-center">
+                                <span className="font-bold text-lg text-gray-300">Total Due</span>
+                                <span className="font-bold text-2xl bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent">
+                                    ₹{totalAmount}
+                                </span>
                             </div>
                         </div>
 
                         {/* Payment Section */}
                         <div className="flex flex-col items-center space-y-4">
                             {myOrder.isPaid ? (
-                                <div className="w-full bg-green-50 border border-green-200 p-6 rounded-xl flex flex-col items-center animate-in fade-in zoom-in duration-500">
-                                    <div className="bg-green-100 p-3 rounded-full mb-3">
-                                        <Receipt className="w-8 h-8 text-green-600" />
+                                <div className="w-full bg-green-500/10 border border-green-500/30 p-6 rounded-xl flex flex-col items-center">
+                                    <div className="bg-green-500/20 p-4 rounded-full mb-4">
+                                        <CheckCircle2 className="w-10 h-10 text-green-400" />
                                     </div>
-                                    <h3 className="text-xl font-bold text-green-800">Payment Complete</h3>
-                                    <p className="text-green-600 text-sm">Thank you for your contribution!</p>
+                                    <h3 className="text-xl font-bold text-green-400">Payment Complete</h3>
+                                    <p className="text-green-300/70 text-sm mt-1">Thank you for your contribution!</p>
                                 </div>
                             ) : (
                                 <>
                                     {totalAmount > 0 && event.upiId ? (
-                                        <div className="bg-white p-4 rounded-xl shadow-sm border border-neutral-200">
+                                        <div className="bg-white p-4 rounded-xl shadow-lg">
                                             <QRCode
                                                 value={`upi://pay?pa=${event.upiId}&pn=WeekendParty&am=${totalAmount}&tr=${myOrder._id}&cu=INR`}
                                                 size={180}
                                                 className="mx-auto"
                                             />
-                                            <p className="text-center mt-3 text-xs text-neutral-500">Scan via GPay, PhonePe, Paytm</p>
+                                            <p className="text-center mt-3 text-xs text-gray-500">Scan via GPay, PhonePe, Paytm</p>
                                         </div>
                                     ) : (
-                                        <div className="text-center py-4 px-6 bg-yellow-50 rounded-lg border border-yellow-200">
-                                            <Loader2 className="w-6 h-6 text-yellow-600 animate-spin mx-auto mb-2" />
-                                            <p className="text-yellow-800 font-medium">Waiting for organizer to finalize prices...</p>
+                                        <div className="text-center py-6 px-6 bg-yellow-500/10 rounded-xl border border-yellow-500/30 w-full">
+                                            <Loader2 className="w-8 h-8 text-yellow-400 animate-spin mx-auto mb-3" />
+                                            <p className="text-yellow-300 font-medium">Waiting for organizer to finalize prices...</p>
                                         </div>
                                     )}
 
                                     {event.upiId && totalAmount > 0 && (
                                         <div className="text-center w-full">
-                                            <p className="text-xs text-neutral-400 mb-1">UPI ID</p>
-                                            <code className="bg-neutral-100 px-3 py-1 rounded text-sm text-neutral-600 select-all">
+                                            <p className="text-xs text-gray-500 mb-1">UPI ID</p>
+                                            <code className="bg-white/10 px-4 py-2 rounded-lg text-sm text-purple-300 select-all block">
                                                 {event.upiId}
                                             </code>
                                         </div>
@@ -314,32 +358,45 @@ export default function EventPage() {
     // --- VIEW: Auth Prompt for new users ---
     if (showAuthPrompt && !myOrder) {
         return (
-            <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center p-4">
-                <Card className="w-full max-w-md shadow-2xl border-t-4 border-t-indigo-500 animate-in fade-in zoom-in duration-300">
-                    <CardHeader className="text-center space-y-4">
-                        <div className="mx-auto w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center">
-                            <UserCircle className="w-10 h-10 text-indigo-600" />
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 flex items-center justify-center p-4 relative overflow-hidden">
+                {/* Animated Background */}
+                <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                    <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse"></div>
+                    <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+                </div>
+
+                <Card className="w-full max-w-md bg-white/5 backdrop-blur-xl border-white/10 shadow-2xl shadow-purple-500/10 relative z-10">
+                    <CardHeader className="text-center space-y-4 pb-2">
+                        <div className="mx-auto">
+                            <div className="relative inline-block">
+                                <div className="absolute inset-0 bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl blur-lg opacity-60"></div>
+                                <div className="relative bg-gradient-to-r from-purple-500 to-pink-500 p-4 rounded-2xl">
+                                    <UserCircle className="w-10 h-10 text-white" />
+                                </div>
+                            </div>
                         </div>
-                        <CardTitle className="text-2xl font-bold">{event?.name}</CardTitle>
-                        <CardDescription className="text-base">
-                            Join as a logged-in user to track all your event orders, or continue as a guest.
-                        </CardDescription>
+                        <div>
+                            <CardTitle className="text-2xl font-bold text-white">{event?.name}</CardTitle>
+                            <CardDescription className="text-gray-400 mt-2 text-base">
+                                Join as a logged-in user to track all your event orders, or continue as a guest.
+                            </CardDescription>
+                        </div>
                     </CardHeader>
-                    <CardContent className="space-y-3">
+                    <CardContent className="space-y-3 pt-6">
                         <Link href="/login">
-                            <Button className="w-full h-14 bg-indigo-600 hover:bg-indigo-700 text-lg">
+                            <Button className="w-full h-14 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-lg shadow-lg shadow-purple-500/25">
                                 <LogIn className="w-5 h-5 mr-2" />
                                 Login / Sign Up
                             </Button>
                         </Link>
                         <Button
                             variant="outline"
-                            className="w-full h-14 text-lg"
+                            className="w-full h-14 text-lg border-white/20 text-gray-300 hover:bg-white/10 hover:text-white"
                             onClick={() => setShowAuthPrompt(false)}
                         >
                             Continue as Guest
                         </Button>
-                        <p className="text-xs text-center text-neutral-500 mt-4">
+                        <p className="text-xs text-center text-gray-500 mt-4">
                             Logged-in users can view order history across all events
                         </p>
                     </CardContent>
@@ -350,71 +407,96 @@ export default function EventPage() {
 
     // --- VIEW: New Order Form ---
     return (
-        <div className="min-h-screen bg-neutral-50 p-4 pb-24 md:pb-8">
-            <div className="max-w-md mx-auto space-y-6">
-                <div className="text-center space-y-2 pt-8">
-                    <h1 className="text-3xl font-extrabold text-neutral-900 tracking-tight">{event.name}</h1>
-                    <p className="text-neutral-500">What would you like to have today?</p>
-                </div>
-
-                <div className="space-y-4">
-                    {event.products.map((product) => (
-                        <Card key={product._id} className="transition-all hover:shadow-md border-transparent hover:border-indigo-100">
-                            <CardContent className="p-4 flex items-center justify-between">
-                                <div>
-                                    <h3 className="font-semibold text-lg text-neutral-800">{product.name}</h3>
-                                    {product.price > 0 && (
-                                        <p className="text-sm font-medium text-neutral-500">₹{product.price}</p>
-                                    )}
-                                </div>
-                                <div className="flex items-center gap-3 bg-neutral-100 rounded-full p-1">
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        className="h-8 w-8 rounded-full hover:bg-white hover:text-red-500"
-                                        onClick={() => updateQuantity(product.name, -1)}
-                                        disabled={!cart[product.name]}
-                                    >
-                                        <Minus className="w-4 h-4" />
-                                    </Button>
-                                    <span className="w-6 text-center font-bold text-neutral-900 tabular-nums">
-                                        {cart[product.name] || 0}
-                                    </span>
-                                    <Button
-                                        size="icon"
-                                        variant="ghost"
-                                        className="h-8 w-8 rounded-full hover:bg-white hover:text-green-500"
-                                        onClick={() => updateQuantity(product.name, 1)}
-                                    >
-                                        <Plus className="w-4 h-4" />
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </div>
-
-                {/* Footer / Submit Bar */}
-                <div className="fixed bottom-0 left-0 right-0 bg-white border-t p-4 z-50 md:relative md:bg-transparent md:border-t-0 md:p-0">
-                    <div className="max-w-md mx-auto">
-                        <form onSubmit={submitOrder} className="flex gap-3 shadow-lg md:shadow-none p-2 md:p-0 rounded-xl bg-white md:bg-transparent">
-                            <Input
-                                placeholder="Enter your full name"
-                                value={userName}
-                                onChange={(e) => setUserName(e.target.value)}
-                                required
-                                className="flex-grow h-12 text-lg"
-                            />
-                            <Button
-                                type="submit"
-                                size="lg"
-                                className="h-12 px-8 bg-indigo-600 hover:bg-indigo-700 text-white font-bold"
-                                disabled={submitting || Object.keys(cart).length === 0}
-                            >
-                                {submitting ? <Loader2 className="animate-spin" /> : 'Order'}
-                            </Button>
-                        </form>
+        <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-950 to-slate-900 pb-32 md:pb-8">
+            {/* Header */}
+            <div className="sticky top-0 z-40 backdrop-blur-xl bg-slate-900/80 border-b border-white/10">
+                <div className="max-w-md mx-auto px-4 py-4">
+                    <div className="flex items-center gap-3">
+                        <div className="bg-gradient-to-r from-purple-500 to-pink-500 p-2 rounded-xl">
+                            <PartyPopper className="w-5 h-5 text-white" />
+                        </div>
+                        <div>
+                            <h1 className="text-xl font-bold text-white">{event.name}</h1>
+                            <p className="text-sm text-gray-400">What would you like to have?</p>
+                        </div>
                     </div>
+                </div>
+            </div>
+
+            <div className="max-w-md mx-auto px-4 py-6 space-y-4">
+                {event.products.map((product) => (
+                    <Card
+                        key={product._id}
+                        className={`bg-white/5 border-white/10 transition-all duration-300 hover:bg-white/10 ${cart[product.name] > 0 ? 'border-purple-500/50 bg-purple-500/10' : ''
+                            }`}
+                    >
+                        <CardContent className="p-4 flex items-center justify-between">
+                            <div>
+                                <h3 className="font-semibold text-lg text-white">{product.name}</h3>
+                                {product.price > 0 && (
+                                    <p className="text-sm font-medium text-purple-400">₹{product.price}</p>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-3 bg-white/10 rounded-full p-1">
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-9 w-9 rounded-full hover:bg-white/20 text-gray-400 hover:text-red-400"
+                                    onClick={() => updateQuantity(product.name, -1)}
+                                    disabled={!cart[product.name]}
+                                >
+                                    <Minus className="w-4 h-4" />
+                                </Button>
+                                <span className="w-8 text-center font-bold text-white tabular-nums text-lg">
+                                    {cart[product.name] || 0}
+                                </span>
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-9 w-9 rounded-full hover:bg-white/20 text-gray-400 hover:text-green-400"
+                                    onClick={() => updateQuantity(product.name, 1)}
+                                >
+                                    <Plus className="w-4 h-4" />
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+
+            {/* Footer / Submit Bar */}
+            <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-xl border-t border-white/10 z-50">
+                <div className="max-w-md mx-auto p-4">
+                    {cartItemCount > 0 && cartTotal > 0 && (
+                        <div className="flex justify-between items-center mb-3 text-sm">
+                            <span className="text-gray-400">{cartItemCount} items</span>
+                            <span className="font-bold text-white">₹{cartTotal}</span>
+                        </div>
+                    )}
+                    <form onSubmit={submitOrder} className="flex gap-3">
+                        <Input
+                            placeholder="Enter your name"
+                            value={userName}
+                            onChange={(e) => setUserName(e.target.value)}
+                            required
+                            className="flex-grow h-12 text-lg bg-white/10 border-white/20 text-white placeholder:text-gray-500 focus:border-purple-500 focus:ring-purple-500/20"
+                        />
+                        <Button
+                            type="submit"
+                            size="lg"
+                            className="h-12 px-6 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold shadow-lg shadow-purple-500/25"
+                            disabled={submitting || Object.keys(cart).length === 0}
+                        >
+                            {submitting ? (
+                                <Loader2 className="animate-spin" />
+                            ) : (
+                                <>
+                                    <Sparkles className="w-4 h-4 mr-2" />
+                                    Order
+                                </>
+                            )}
+                        </Button>
+                    </form>
                 </div>
             </div>
         </div>
