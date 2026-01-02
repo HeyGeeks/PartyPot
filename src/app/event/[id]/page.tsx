@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Minus, Plus, Loader2, Receipt, LogIn, UserCircle, PartyPopper, ArrowLeft, CheckCircle2, Clock, Sparkles, Lock, Unlock } from 'lucide-react';
+import { Minus, Plus, Loader2, Receipt, LogIn, UserCircle, PartyPopper, ArrowLeft, CheckCircle2, Clock, Sparkles, Lock, Unlock, Smartphone } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { toast } from 'sonner';
 import Cookies from 'js-cookie';
@@ -481,14 +481,26 @@ export default function EventPage() {
                             ) : (
                                 <>
                                     {totalAmount > 0 && event.upiId ? (
-                                        <div className="bg-white p-4 rounded-xl shadow-lg">
-                                            <QRCode
-                                                value={`upi://pay?pa=${event.upiId}&pn=WeekendParty&am=${totalAmount}&tr=${myOrder._id}&cu=INR`}
-                                                size={180}
-                                                className="mx-auto"
-                                            />
-                                            <p className="text-center mt-3 text-xs text-gray-500">Scan via GPay, PhonePe, Paytm</p>
-                                        </div>
+                                        <>
+                                            <div className="bg-white p-4 rounded-xl shadow-lg">
+                                                <QRCode
+                                                    value={`upi://pay?pa=${event.upiId}&pn=WeekendParty&am=${totalAmount}&tr=${myOrder._id}&cu=INR`}
+                                                    size={180}
+                                                    className="mx-auto"
+                                                />
+                                                <p className="text-center mt-3 text-xs text-gray-500">Scan via GPay, PhonePe, Paytm</p>
+                                            </div>
+
+                                            <a
+                                                href={`upi://pay?pa=${event.upiId}&pn=WeekendParty&am=${totalAmount}&tr=${myOrder._id}&cu=INR`}
+                                                className="w-full block"
+                                            >
+                                                <Button className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold shadow-lg shadow-purple-500/25">
+                                                    <Smartphone className="w-4 h-4 mr-2" />
+                                                    Pay via Any UPI App
+                                                </Button>
+                                            </a>
+                                        </>
                                     ) : (
                                         <div className="text-center py-6 px-6 bg-yellow-500/10 rounded-xl border border-yellow-500/30 w-full">
                                             <Loader2 className="w-8 h-8 text-yellow-400 animate-spin mx-auto mb-3" />

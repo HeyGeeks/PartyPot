@@ -27,13 +27,13 @@ export default function Home() {
   const [adminPassword, setAdminPassword] = useState('');
   const [products, setProducts] = useState<Product[]>([{ name: '', price: 0 }]);
 
-  // useEffect(() => {
-  //   const token = getAuthToken();
-  //   if (token) {
-  //     router.push('/dashboard');
-  //   }
-  //   setIsLoggedIn(!!token);
-  // }, [router]);
+  useEffect(() => {
+    const token = getAuthToken();
+    if (token) {
+      router.push('/dashboard');
+    }
+    setIsLoggedIn(!!token);
+  }, [router]);
 
   const addProduct = () => {
     setProducts([...products, { name: '', price: 0 }]);
